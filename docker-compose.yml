@@ -1,0 +1,17 @@
+services:
+  cyberdna:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=sqlite:///./data/cyberdna.db
+      - ALERT_THRESHOLD=40
+      - CORS_ORIGINS=*
+    volumes:
+      - cyberdna_data:/srv/data
+    restart: unless-stopped
+
+volumes:
+  cyberdna_data:

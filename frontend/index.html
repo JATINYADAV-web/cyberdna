@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>CyberDNA — Digital Identity Monitor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0a0d10;
+    --panel:#10151a;
+    --panel-2:#151b21;
+    --line:#20282f;
+    --text:#dfe8ee;
+    --muted:#7d8b96;
+    --strand-a:#3ee6c4;   /* healthy base pair */
+    --strand-b:#2e8bff;   /* healthy base pair, second rail */
+    --amber:#f2a93b;      /* unusual */
+    --orange:#f2793b;     /* highly abnormal */
+    --red:#ef4a5f;        /* critical */
+    --radius:10px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+    font-family:'IBM Plex Sans',system-ui,sans-serif;}
+  code,.mono,.num{font-family:'IBM Plex Mono',monospace;}
+  a{color:inherit;}
+
+  .topbar{display:flex;align-items:center;justify-content:space-between;
+    padding:16px 24px;border-bottom:1px solid var(--line);position:sticky;top:0;
+    background:rgba(10,13,16,0.92);backdrop-filter:blur(6px);z-index:10;}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:0.02em;font-size:16px;}
+  .brand .dot{width:8px;height:8px;border-radius:50%;background:var(--strand-a);
+    box-shadow:0 0 8px var(--strand-a);}
+  .brand small{color:var(--muted);font-weight:500;margin-left:4px;font-size:11px;
+    text-transform:uppercase;letter-spacing:0.08em;}
+  .win-select{display:flex;gap:6px;}
+  .win-select button{background:var(--panel);border:1px solid var(--line);color:var(--muted);
+    padding:6px 12px;border-radius:6px;font-size:12px;cursor:pointer;font-family:inherit;}
+  .win-select button.active{color:var(--bg);background:var(--strand-a);border-color:var(--strand-a);font-weight:600;}
+
+  .layout{display:grid;grid-template-columns:340px 1fr 380px;gap:1px;background:var(--line);
+    min-height:calc(100vh - 57px);}
+  .col{background:var(--bg);padding:20px;overflow-y:auto;}
+
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    padding:16px;margin-bottom:16px;}
+  .panel h2{margin:0 0 12px 0;font-size:11px;text-transform:uppercase;letter-spacing:0.1em;
+    color:var(--muted);font-weight:600;}
+
+  /* --- signature: DNA strand gauge --- */
+  .strand-wrap{display:flex;flex-direction:column;align-items:center;gap:10px;}
+  .strand-score{font-size:44px;font-weight:700;font-family:'IBM Plex Mono',monospace;}
+  .strand-cat{font-size:12px;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted);}
+  .strand-sub{font-size:11px;color:var(--muted);text-align:center;}
+
+  .status-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px;}
+  .stat{background:var(--panel-2);border:1px solid var(--line);border-radius:8px;padding:10px;}
+  .stat .v{font-family:'IBM Plex Mono',monospace;font-size:20px;font-weight:600;}
+  .stat .l{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;margin-top:2px;}
+
+  .cat-normal_variation{color:var(--strand-a);}
+  .cat-unusual{color:var(--amber);}
+  .cat-highly_abnormal{color:var(--orange);}
+  .cat-critical_deviation{color:var(--red);}
+
+  /* alert feed */
+  .alert{border:1px solid var(--line);border-left:3px solid var(--strand-a);border-radius:6px;
+    padding:10px 12px;margin-bottom:10px;background:var(--panel-2);}
+  .alert.cat-unusual{border-left-color:var(--amber);}
+  .alert.cat-highly_abnormal{border-left-color:var(--orange);}
+  .alert.cat-critical_deviation{border-left-color:var(--red);}
+  .alert .top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px;}
+  .alert .dev{font-family:'IBM Plex Mono',monospace;font-weight:700;font-size:13px;}
+  .alert .ts{font-size:10px;color:var(--muted);font-family:'IBM Plex Mono',monospace;}
+  .alert .summary{font-size:12.5px;color:var(--text);line-height:1.45;}
+  .factors{margin-top:6px;display:flex;flex-wrap:wrap;gap:5px;}
+  .factor-chip{font-size:10px;padding:2px 7px;border-radius:20px;background:#1b232a;
+    border:1px solid var(--line);color:var(--muted);font-family:'IBM Plex Mono',monospace;}
+  .empty{color:var(--muted);font-size:12.5px;padding:20px 0;text-align:center;}
+
+  /* change report */
+  .rel-row{font-family:'IBM Plex Mono',monospace;font-size:11.5px;padding:6px 0;
+    border-bottom:1px dashed var(--line);color:var(--text);}
+  .rel-row:last-child{border-bottom:none;}
+  .change-row{display:flex;justify-content:space-between;font-size:12.5px;padding:6px 0;
+    border-bottom:1px solid var(--line);}
+  .change-row:last-child{border-bottom:none;}
+  .change-row .val{font-family:'IBM Plex Mono',monospace;font-weight:600;}
+
+  /* event table */
+  table{width:100%;border-collapse:collapse;font-size:12px;}
+  th{text-align:left;color:var(--muted);font-weight:500;text-transform:uppercase;
+    font-size:10px;letter-spacing:0.05em;padding:6px 8px;border-bottom:1px solid var(--line);}
+  td{padding:7px 8px;border-bottom:1px solid var(--line);font-family:'IBM Plex Mono',monospace;
+    font-size:11.5px;}
+  tr:hover td{background:var(--panel-2);}
+  .badge{padding:2px 8px;border-radius:20px;font-size:10px;font-weight:600;}
+  .badge.cat-normal_variation{background:rgba(62,230,196,0.12);color:var(--strand-a);}
+  .badge.cat-unusual{background:rgba(242,169,59,0.12);color:var(--amber);}
+  .badge.cat-highly_abnormal{background:rgba(242,121,59,0.12);color:var(--orange);}
+  .badge.cat-critical_deviation{background:rgba(239,74,95,0.14);color:var(--red);}
+
+  /* ingestion tester */
+  .field{margin-bottom:10px;}
+  .field label{display:block;font-size:10.5px;color:var(--muted);text-transform:uppercase;
+    letter-spacing:0.05em;margin-bottom:4px;}
+  .field input,.field select{width:100%;background:var(--panel-2);border:1px solid var(--line);
+    color:var(--text);padding:7px 9px;border-radius:6px;font-family:'IBM Plex Mono',monospace;
+    font-size:12px;}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .checkbox-row{display:flex;align-items:center;gap:8px;margin-bottom:12px;}
+  .checkbox-row input{width:auto;}
+  .checkbox-row label{font-size:11.5px;color:var(--muted);margin:0;text-transform:none;}
+  button.primary{width:100%;background:var(--strand-a);color:#06110e;border:none;
+    padding:10px;border-radius:6px;font-weight:700;font-size:12.5px;cursor:pointer;
+    text-transform:uppercase;letter-spacing:0.04em;font-family:inherit;}
+  button.primary:hover{filter:brightness(1.08);}
+  .result-box{margin-top:12px;padding:10px;border-radius:6px;border:1px solid var(--line);
+    background:var(--panel-2);font-size:12px;display:none;}
+  .result-box.show{display:block;}
+
+  .footer-note{font-size:11px;color:var(--muted);line-height:1.6;padding:14px 24px;
+    border-top:1px solid var(--line);}
+  ::-webkit-scrollbar{width:8px;}
+  ::-webkit-scrollbar-thumb{background:#1e262d;border-radius:4px;}
+
+  @media (max-width: 1100px){
+    .layout{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand"><span class="dot" id="pulseDot"></span> CyberDNA <small>Digital Identity Monitor</small></div>
+  <div class="win-select" id="winSelect">
+    <button data-w="15">15m</button>
+    <button data-w="60" class="active">1h</button>
+    <button data-w="1440">24h</button>
+    <button data-w="10080">7d</button>
+  </div>
+</div>
+
+<div class="layout">
+
+  <!-- LEFT: DNA status + change report -->
+  <div class="col">
+    <div class="panel">
+      <h2>Organizational DNA</h2>
+      <div class="strand-wrap">
+        <svg id="strandSvg" width="120" height="150" viewBox="0 0 120 150"></svg>
+        <div class="strand-score" id="dnaScore">—</div>
+        <div class="strand-cat" id="dnaCat">awaiting data</div>
+        <div class="strand-sub">% of baselined identity, unchanged</div>
+      </div>
+      <div class="status-grid">
+        <div class="stat"><div class="v" id="statEvents">0</div><div class="l">Events</div></div>
+        <div class="stat"><div class="v" id="statAlerts">0</div><div class="l">Alerts</div></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Show Me What Changed</h2>
+      <div id="changeRows"><div class="empty">No window data yet</div></div>
+      <h2 style="margin-top:16px;">New Relationships</h2>
+      <div id="newRels"><div class="empty">None observed in window</div></div>
+    </div>
+  </div>
+
+  <!-- MIDDLE: alert feed + event table -->
+  <div class="col">
+    <div class="panel">
+      <h2>Alert Feed — explained, not just flagged</h2>
+      <div id="alertFeed"><div class="empty">No alerts yet. Feed events to see live scoring.</div></div>
+    </div>
+
+    <div class="panel">
+      <h2>Recent Events</h2>
+      <table>
+        <thead><tr><th>Time</th><th>Actor</th><th>Target</th><th>Action</th><th>Deviation</th></tr></thead>
+        <tbody id="eventRows"><tr><td colspan="5" class="empty">No events yet</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- RIGHT: ingestion tester -->
+  <div class="col">
+    <div class="panel">
+      <h2>Ingest Test Event</h2>
+      <p style="font-size:11.5px;color:var(--muted);margin-top:-6px;line-height:1.5;">
+        Sends a real event to <code>POST /events</code> — the same endpoint your
+        SIEM, IdP, or edge collector would call in production.
+      </p>
+      <div class="field"><label>Actor (user)</label><input id="f_actor" value="alice" /></div>
+      <div class="row2">
+        <div class="field"><label>Device</label><input id="f_device" value="alice-laptop" /></div>
+        <div class="field"><label>Target</label><input id="f_target" value="app-server-1" /></div>
+      </div>
+      <div class="field">
+        <label>Action</label>
+        <select id="f_action">
+          <option>login</option>
+          <option>login_failed</option>
+          <option>api_call</option>
+          <option>data_access</option>
+        </select>
+      </div>
+      <div class="row2">
+        <div class="field"><label>Source IP</label><input id="f_ip" value="49.36.10.5" /></div>
+        <div class="field"><label>Geo</label><input id="f_geo" value="IN-DL" /></div>
+      </div>
+      <div class="checkbox-row">
+        <input type="checkbox" id="f_priv" />
+        <label for="f_priv">Privileged action</label>
+      </div>
+      <button class="primary" id="sendBtn">Send Event</button>
+      <div class="result-box" id="sendResult"></div>
+    </div>
+
+    <div class="panel">
+      <h2>Try an Anomaly</h2>
+      <p style="font-size:11.5px;color:var(--muted);margin-top:-6px;line-height:1.5;">
+        One click fills the form with a credential-compromise-style event
+        (new privileged path to a sensitive asset, foreign geo, off-hours) so
+        you can see the fused rule + statistical + graph score fire.
+      </p>
+      <button class="primary" id="anomalyBtn" style="background:var(--orange);">Load Anomaly Preset</button>
+    </div>
+  </div>
+
+</div>
+
+<div class="footer-note">
+  CyberDNA computes a continuous behavioral-deviation score from three fused signals — deterministic rules,
+  per-entity statistical baselines (Welford's online algorithm, confidence-ramped for cold start), and
+  relationship-graph novelty — and explains every score with its contributing factors. It does not conclude
+  "unusual = malicious"; it tells you what changed and how confident it is, so a human decides the rest.
+</div>
+
+<script>
+const API = window.CYBERDNA_API || "https://cyberdna-api.onrender.com";
+let currentWindow = 60;
+
+function catClass(cat){ return "cat-" + cat; }
+function fmtTime(ts){
+  const d = new Date(ts);
+  return d.toLocaleString(undefined,{month:'short',day:'2-digit',hour:'2-digit',minute:'2-digit'});
+}
+
+// --- DNA strand SVG (signature element) ---
+function drawStrand(pct, cat){
+  const svg = document.getElementById('strandSvg');
+  const rungs = 9;
+  const color = {
+    normal_variation: 'var(--strand-a)',
+    unusual: 'var(--amber)',
+    highly_abnormal: 'var(--orange)',
+    critical_deviation: 'var(--red)'
+  }[cat] || 'var(--strand-a)';
+  const damagedCount = Math.round((pct/100) * rungs);
+  let svgns = "http://www.w3.org/2000/svg";
+  while(svg.firstChild) svg.removeChild(svg.firstChild);
+
+  const h = 150, w = 120, amp = 26, cx = w/2;
+  const railA = [], railB = [];
+  for(let i=0;i<=rungs;i++){
+    const y = 8 + (h-16) * (i/rungs);
+    const phase = (i/rungs) * Math.PI * 2.1;
+    railA.push([cx + amp*Math.sin(phase), y]);
+    railB.push([cx - amp*Math.sin(phase), y]);
+  }
+  function pathFor(pts){
+    return "M " + pts.map(p=>p[0].toFixed(1)+" "+p[1].toFixed(1)).join(" L ");
+  }
+  const pA = document.createElementNS(svgns,"path");
+  pA.setAttribute("d", pathFor(railA));
+  pA.setAttribute("stroke", "var(--strand-b)");
+  pA.setAttribute("stroke-width","2");
+  pA.setAttribute("fill","none");
+  pA.setAttribute("opacity","0.55");
+  svg.appendChild(pA);
+
+  const pB = document.createElementNS(svgns,"path");
+  pB.setAttribute("d", pathFor(railB));
+  pB.setAttribute("stroke", "var(--strand-b)");
+  pB.setAttribute("stroke-width","2");
+  pB.setAttribute("fill","none");
+  pB.setAttribute("opacity","0.55");
+  svg.appendChild(pB);
+
+  for(let i=0;i<=rungs;i++){
+    const line = document.createElementNS(svgns,"line");
+    const isDamaged = i >= (rungs - damagedCount);
+    line.setAttribute("x1", railA[i][0]); line.setAttribute("y1", railA[i][1]);
+    line.setAttribute("x2", railB[i][0]); line.setAttribute("y2", railB[i][1]);
+    line.setAttribute("stroke", isDamaged ? color : "var(--strand-a)");
+    line.setAttribute("stroke-width", isDamaged ? "3" : "2");
+    line.setAttribute("opacity", isDamaged ? "1" : "0.4");
+    svg.appendChild(line);
+    [railA[i], railB[i]].forEach(p=>{
+      const c = document.createElementNS(svgns,"circle");
+      c.setAttribute("cx",p[0]); c.setAttribute("cy",p[1]); c.setAttribute("r", isDamaged?"3.2":"2.4");
+      c.setAttribute("fill", isDamaged ? color : "var(--strand-a)");
+      svg.appendChild(c);
+    });
+  }
+}
+
+async function refreshDna(){
+  try{
+    const status = await fetch(`${API}/dna/status?window_minutes=${currentWindow}`).then(r=>r.json());
+    document.getElementById('dnaScore').textContent = status.dna_score_normal_pct.toFixed(1) + "%";
+    document.getElementById('dnaCat').textContent = status.category.replace(/_/g," ");
+    document.getElementById('dnaCat').className = "strand-cat " + catClass(status.category);
+    document.getElementById('statEvents').textContent = status.events_in_window;
+    document.getElementById('statAlerts').textContent = status.alerts_in_window;
+    drawStrand(100 - status.dna_score_normal_pct, status.category);
+
+    const dot = document.getElementById('pulseDot');
+    const dotColor = {normal_variation:'var(--strand-a)',unusual:'var(--amber)',
+      highly_abnormal:'var(--orange)',critical_deviation:'var(--red)'}[status.category];
+    dot.style.background = dotColor; dot.style.boxShadow = `0 0 8px ${dotColor}`;
+  }catch(e){ console.error(e); }
+
+  try{
+    const report = await fetch(`${API}/dna/report?window_minutes=${currentWindow}`).then(r=>r.json());
+    const rows = document.getElementById('changeRows');
+    rows.innerHTML = "";
+    report.behavior_changes.forEach(c=>{
+      const div = document.createElement('div');
+      div.className = "change-row";
+      div.innerHTML = `<span>${c.label.replace(/_/g," ")}</span><span class="val">${c.value}</span>`;
+      rows.appendChild(div);
+    });
+    const rels = document.getElementById('newRels');
+    if(report.new_relationships.length === 0){
+      rels.innerHTML = '<div class="empty">None observed in window</div>';
+    } else {
+      rels.innerHTML = report.new_relationships.map(r=>`<div class="rel-row">${r}</div>`).join("");
+    }
+  }catch(e){ console.error(e); }
+}
+
+async function refreshAlerts(){
+  const alerts = await fetch(`${API}/alerts?limit=20`).then(r=>r.json());
+  const feed = document.getElementById('alertFeed');
+  if(alerts.length === 0){
+    feed.innerHTML = '<div class="empty">No alerts yet. Feed events to see live scoring.</div>';
+    return;
+  }
+  feed.innerHTML = alerts.map(a=>`
+    <div class="alert ${catClass(a.category)}">
+      <div class="top">
+        <span class="dev ${catClass(a.category)}">${a.deviation_pct.toFixed(1)}% deviation</span>
+        <span class="ts">${fmtTime(a.timestamp)}</span>
+      </div>
+      <div class="summary">${a.summary}</div>
+      <div class="factors">
+        ${a.contributors.map(c=>`<span class="factor-chip">${c.factor.replace(/_/g," ")} +${c.weight}</span>`).join("")}
+      </div>
+    </div>
+  `).join("");
+}
+
+async function refreshEvents(){
+  const events = await fetch(`${API}/events/recent?limit=25`).then(r=>r.json());
+  const tbody = document.getElementById('eventRows');
+  if(events.length === 0){
+    tbody.innerHTML = '<tr><td colspan="5" class="empty">No events yet</td></tr>';
+    return;
+  }
+  tbody.innerHTML = events.map(e=>`
+    <tr>
+      <td>${fmtTime(e.timestamp)}</td>
+      <td>${e.actor || "—"}${e.is_new_edge ? " ✦" : ""}</td>
+      <td>${e.target || "—"}</td>
+      <td>${e.action}</td>
+      <td><span class="badge ${catClass(e.category)}">${e.deviation_pct.toFixed(1)}%</span></td>
+    </tr>
+  `).join("");
+}
+
+async function refreshAll(){
+  await Promise.all([refreshDna(), refreshAlerts(), refreshEvents()]);
+}
+
+document.getElementById('winSelect').addEventListener('click', (ev)=>{
+  const btn = ev.target.closest('button');
+  if(!btn) return;
+  document.querySelectorAll('#winSelect button').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  currentWindow = parseInt(btn.dataset.w);
+  refreshDna();
+});
+
+document.getElementById('sendBtn').addEventListener('click', async ()=>{
+  const body = {
+    actor_name: document.getElementById('f_actor').value || null,
+    device_name: document.getElementById('f_device').value || null,
+    target_name: document.getElementById('f_target').value || null,
+    action: document.getElementById('f_action').value,
+    source_ip: document.getElementById('f_ip').value || null,
+    geo: document.getElementById('f_geo').value || null,
+    privileged: document.getElementById('f_priv').checked
+  };
+  const btn = document.getElementById('sendBtn');
+  btn.textContent = "Sending…"; btn.disabled = true;
+  try{
+    const res = await fetch(`${API}/events`, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+    const data = await res.json();
+    const box = document.getElementById('sendResult');
+    box.classList.add('show');
+    box.innerHTML = `<strong class="${catClass(data.category)}">${data.deviation_pct}% — ${data.category.replace(/_/g," ")}</strong>
+      <div style="margin-top:6px;color:var(--muted);">${data.contributors.length} contributing factor(s)${data.is_new_edge ? " · new relationship" : ""}</div>`;
+    await refreshAll();
+  }catch(e){
+    alert("Request failed — is the backend running?");
+  }
+  btn.textContent = "Send Event"; btn.disabled = false;
+});
+
+document.getElementById('anomalyBtn').addEventListener('click', ()=>{
+  document.getElementById('f_actor').value = "alice";
+  document.getElementById('f_device').value = "unknown-device-7";
+  document.getElementById('f_target').value = "prod-database";
+  document.getElementById('f_action').value = "data_access";
+  document.getElementById('f_ip').value = "185.220.101.1";
+  document.getElementById('f_geo').value = "RU-MOW";
+  document.getElementById('f_priv').checked = true;
+});
+
+refreshAll();
+setInterval(refreshAll, 8000);
+</script>
+</body>
+</html>

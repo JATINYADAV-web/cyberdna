@@ -1,0 +1,4 @@
+# One indicator per line. Replace with a real threat-intel feed in production
+# (e.g. AbuseIPDB, your firewall's block list, or a SOAR-fed export).
+185.220.101.1
+45.155.205.20

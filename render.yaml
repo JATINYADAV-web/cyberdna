@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: cyberdna-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        value: sqlite:////srv/data/cyberdna.db
+      - key: CORS_ORIGINS
+        value: "*"
+      - key: ALERT_THRESHOLD
+        value: "40"
